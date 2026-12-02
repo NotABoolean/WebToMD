@@ -1,0 +1,43 @@
+{
+  "manifest_version": 3,
+  "name": "WebToMD",
+  "version": "0.1.0",
+  "description": "Convierte la pestaña activa en Markdown limpio para LLMs. 100 % local, sin red, sin telemetría.",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "clipboardWrite",
+    "downloads",
+    "storage"
+  ],
+  "background": {
+    "scripts": ["background.js"]
+  },
+  "action": {
+    "default_title": "WebToMD",
+    "default_popup": "popup.html"
+  },
+  "commands": {
+    "copy-markdown": {
+      "suggested_key": {
+        "default": "Alt+Shift+M"
+      },
+      "description": "Copiar la página activa como Markdown"
+    },
+    "download-markdown": {
+      "suggested_key": {
+        "default": "Alt+Shift+S"
+      },
+      "description": "Descargar la página activa como Markdown"
+    }
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "webtomd@local.extension",
+      "strict_min_version": "128.0",
+      "data_collection_permissions": {
+        "required": ["none"]
+      }
+    }
+  }
+}

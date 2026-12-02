@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>WebToMD</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main id="webtomd-popup">
+      <h1>WebToMD</h1>
+
+      <fieldset class="group">
+        <legend>Modo de extracción</legend>
+        <label class="row">
+          <input type="radio" name="mode" id="mode-article" value="article" />
+          Modo Artículo
+        </label>
+        <label class="row">
+          <input type="radio" name="mode" id="mode-full" value="full" />
+          Modo Completo (Docs/SPA)
+        </label>
+      </fieldset>
+
+      <fieldset class="group">
+        <legend>Contenido</legend>
+        <label class="row">
+          <input type="checkbox" id="include-links" />
+          Incluir enlaces
+        </label>
+        <label class="row">
+          <input type="checkbox" id="include-images" />
+          Incluir imágenes (<code>![alt](url)</code>)
+        </label>
+      </fieldset>
+
+      <div class="actions">
+        <button type="button" id="copy-markdown" class="btn btn-primary">Copiar Markdown</button>
+        <button type="button" id="download-markdown" class="btn">Descargar .md</button>
+      </div>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+    </main>
+    <script src="popup.js" defer></script>
+  </body>
+</html>
