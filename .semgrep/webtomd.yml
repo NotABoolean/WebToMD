@@ -1,0 +1,68 @@
+# Reglas Semgrep locales de seguridad y arquitectura para WebToMD (Gecko MV3).
+# Ejecución 100 % local y sin telemetría:
+#   uvx semgrep scan --metrics=off --config .semgrep/webtomd.yml src esbuild.config.mjs manifest.json
+
+rules:
+  - id: webtomd-no-unsafe-dom-html
+    message: >
+      Prohibido usar innerHTML, outerHTML, insertAdjacentHTML o document.write en WebToMD
+      (política de seguridad AMO). Usa createElement, textContent o XMLSerializer.
+    severity: ERROR
+    languages: [typescript, javascript]
+    pattern-either:
+      - pattern: $EL.innerHTML = $VAL
+      - pattern: $EL.outerHTML = $VAL
+      - pattern: $EL.insertAdjacentHTML(...)
+      - pattern: document.write(...)
+      - pattern: document.writeln(...)
+
+  - id: webtomd-no-dynamic-code-eval
+    message: >
+      Prohibido eval(), new Function() o timers con string en WebToMD (CSP MV3 / AMO).
+    severity: ERROR
+    languages: [typescript, javascript]
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: new Function(...)
+      - pattern: setTimeout("...", ...)
+      - pattern: setInterval("...", ...)
+
+  - id: webtomd-no-network-requests
+    message: >
+      WebToMD es 100 % local: no debe realizar peticiones de red (fetch, XMLHttpRequest,
+      WebSocket, sendBeacon).
+    severity: ERROR
+    languages: [typescript, javascript]
+    pattern-either:
+      - pattern: fetch(...)
+      - pattern: new XMLHttpRequest(...)
+      - pattern: new WebSocket(...)
+      - pattern: navigator.sendBeacon(...)
+
+  - id: webtomd-pure-core-no-extension-apis
+    message: >
+      Violación de frontera: src/core/ y src/shared/ deben ser TypeScript 100 % puro
+      sin APIs de extensión (browser.*, chrome.*, webextension-polyfill).
+    severity: ERROR
+    languages: [typescript]
+    paths:
+      include:
+        - src/core/
+        - src/shared/
+    pattern-either:
+      - pattern: browser.$PROP
+      - pattern: chrome.$PROP
+      - pattern: import $X from "webextension-polyfill"
+      - pattern: import { ... } from "webextension-polyfill"
+
+  - id: webtomd-no-data-url-download
+    message: >
+      Gecko/Firefox rechaza data: URLs en browser.downloads.download().
+      Usa Blob + URL.createObjectURL().
+    severity: ERROR
+    languages: [typescript, javascript]
+    patterns:
+      - pattern: "browser.downloads.download({ url: $URL, ... })"
+      - metavariable-regex:
+          metavariable: $URL
+          regex: "^['\"`]data:"

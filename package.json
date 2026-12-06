@@ -9,6 +9,8 @@
     "build": "node esbuild.config.mjs",
     "test": "vitest run --passWithNoTests",
     "lint": "web-ext lint --source-dir=dist",
+    "scan:local": "uvx semgrep scan --metrics=off --config .semgrep/webtomd.yml src esbuild.config.mjs manifest.json",
+    "scan:security": "uvx semgrep scan --metrics=off --config .semgrep/webtomd.yml --config p/typescript --config p/security-audit --config p/owasp-top-ten --config p/secrets --exclude \"*.test.ts\" src esbuild.config.mjs manifest.json",
     "sign:unlisted": "web-ext sign --channel=unlisted --source-dir=dist"
   },
   "dependencies": {

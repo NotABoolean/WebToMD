@@ -6,7 +6,7 @@ Guía técnica de arquitectura, stack, componentes y flujos para desarrolladores
 
 ## 1. Visión general
 
-**WebToMD** es una extensión de navegador **Manifest V3** para **Firefox / Gecko** (compatible con **Zen Browser** en Linux y Windows, `strict_min_version: "128.0"`) que convierte la pestaña activa (o la selección actual) en un documento **Markdown limpio y optimizado para LLMs**, ejecutándose **100 % en local** (sin servidores externos, CDNs ni telemetría).
+**WebToMD** es una extensión de navegador **Manifest V3** para **Firefox / Gecko** (compatible con **Zen Browser** en Linux y Windows, `strict_min_version: "140.0"`) que convierte la pestaña activa (o la selección actual) en un documento **Markdown limpio y optimizado para LLMs**, ejecutándose **100 % en local** (sin servidores externos, CDNs ni telemetría).
 
 Permisos declarados en `manifest.json` (principio de mínimo privilegio):
 - `activeTab` — acceso temporal a la pestaña activa al invocar un comando o el popup.
@@ -37,6 +37,9 @@ El proyecto separa estrictamente la lógica de negocio pura del adaptador del na
 
 ```text
 WebToMD/
+├── .agents/
+│   └── skills/                # Skills locales (typescript-skills y ponytail)
+├── icons/                     # Iconos PNG (48, 96, 128 px) copiados a dist/icons/
 ├── manifest.json              # Manifiesto MV3 Gecko (copiado a dist/)
 ├── esbuild.config.mjs         # Empaquetado IIFE -> dist/
 ├── tsconfig.json              # Configuración TypeScript estricta
@@ -44,17 +47,29 @@ WebToMD/
 ├── docs/                      # SPEC.md, TASKS.md, REVIEW_CHECKLIST.md
 └── src/
     ├── shared/
-    │   └── types.ts           # Contratos compartidos (settings, mensajes, resultados)
+    │   ├── types.ts           # Contratos compartidos y createExtractionFailure()
+    │   ├── settings.ts        # normalizeSettings() 100 % puro (sin browser.*)
+    │   ├── url.ts             # isProtectedUrl() 100 % puro (sin browser.*)
+    │   └── security.test.ts   # Tests unitarios de fronteras de seguridad
     ├── core/                  # 100 % TypeScript puro (PROHIBIDO usar browser.* / chrome.*)
+    │   ├── dom-sanitize.ts    # Sanitización de clones DOM, XMLSerializer y data:image
+    │   ├── selection.ts       # Clonado seguro de SelectionInput y detección de contenido
     │   ├── extractor.ts       # extractContent(): Readability / modo full / selección
-    │   ├── markdown.ts        # convertToMarkdown(): Turndown + GFM + frontmatter YAML
+    │   ├── markdown-rules.ts  # Reglas Turndown, GFM y bloques de código cercados
+    │   ├── markdown-format.ts # YAML frontmatter, normalización de saltos y listas
+    │   ├── markdown.ts        # convertToMarkdown() / htmlToMarkdown() / renderMarkdown()
     │   ├── filename.ts        # buildMarkdownFilename() / sanitizeFilename() (Win + Linux)
     │   └── *.test.ts          # Suite unitaria Vitest + jsdom
     ├── types/
     │   └── turndown-plugin-gfm.d.ts
     └── extension/             # Adaptador Gecko MV3 (única capa que usa browser.*)
-        ├── background.ts      # Event page: commands, tabs, scripting, clipboard, downloads
-        ├── content.ts         # Script inyectado: lee DOM/selección y renderiza toast seguro
+        ├── background.ts      # Orquestación: commands, runtime.onMessage y entrega
+        ├── tab-bridge.ts      # isProtectedUrl(), getActiveTab(), inyección y toast en tab
+        ├── settings-storage.ts# readSettings() y writeSettings() en browser.storage.local
+        ├── clipboard.ts       # copyToClipboard() con fallback inyectado en pestaña
+        ├── download.ts        # downloadMarkdown() con Blob URL y limpieza segura
+        ├── toast.ts           # Toast aislado con Shadow DOM y textContent (sin innerHTML)
+        ├── content.ts         # Script inyectado: lee DOM/selección y registra hooks
         ├── popup.ts           # UI settings (storage.local) y disparador de acciones
         ├── popup.html         # Marcado estático del popup
         └── popup.css          # Estilos locales del popup
