@@ -240,3 +240,33 @@ describe('renderMarkdown', () => {
     expect(md).not.toContain('[x]');
   });
 });
+
+describe('markdown — sanitización de URLs inseguras', () => {
+  it('neutraliza enlaces javascript:, vbscript: y data: dejando solo el texto', () => {
+    const html =
+      '<p><a href="javascript:alert(1)">js</a> <a href="java\tscript:alert(2)">obf</a> <a href="vbscript:msgbox(1)">vbs</a> <a href="data:text/html,<script>x</script>">data</a></p>';
+    const md = htmlToMarkdown(html, { includeLinks: true });
+    expect(md).toContain('js');
+    expect(md).toContain('obf');
+    expect(md).toContain('vbs');
+    expect(md).toContain('data');
+    expect(md.toLowerCase()).not.toContain('javascript:');
+    expect(md.toLowerCase()).not.toContain('vbscript:');
+    expect(md.toLowerCase()).not.toContain('data:text/html');
+  });
+
+  it('descarta imágenes con esquemas ejecutables', () => {
+    const md = htmlToMarkdown('<img src="javascript:alert(1)" alt="bad">', {
+      includeImages: true,
+    });
+    expect(md).toBe('');
+  });
+
+  it('codifica paréntesis en URLs de enlaces e imágenes para evitar inyección Markdown', () => {
+    const html =
+      '<p><a href="https://example.com/a(1)b">doc</a> <img src="https://example.com/img(2).png" alt="foto"></p>';
+    const md = htmlToMarkdown(html, { includeLinks: true, includeImages: true });
+    expect(md).toContain('[doc](https://example.com/a%281%29b)');
+    expect(md).toContain('![foto](https://example.com/img%282%29.png)');
+  });
+});
