@@ -57,6 +57,9 @@ async function main() {
     resolve(projectRoot, 'src/extension/popup.css'),
     resolve(outDir, 'popup.css'),
   );
+  await cp(resolve(projectRoot, 'icons'), resolve(outDir, 'icons'), {
+    recursive: true,
+  });
 }
 
 main().catch((error) => {
