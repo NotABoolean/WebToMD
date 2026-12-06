@@ -1,25 +1,20 @@
 /**
- * Popup minimalista (Fase 4).
+ * Popup minimalista de WebToMD.
  *
- * - Dos modos persistidos en `browser.storage.local[webtomd_settings]`:
- *   `article` (Modo Artículo, por defecto) y `full` (Modo Completo Docs/SPA).
- * - Toggles `includeLinks` / `includeImages`.
- * - Botones de acción rápida: `TRIGGER_ACTION` `copy` / `download`
- *   (`src/shared/types.ts`) -> `browser.runtime.sendMessage`.
- * - Persistencia inmediata en cada cambio; fallback `DEFAULT_SETTINGS`.
- * - Comunicación tipada con `src/shared/types.ts`.
- * - SIN inyectar HTML crudo; sin CDNs.
+ * Sincroniza las preferencias del usuario (`article` / `full`, `includeLinks`,
+ * `includeImages`) con `browser.storage.local` y dispara acciones rápidas
+ * (`copy` / `download`) enviando `TRIGGER_ACTION` al background.
  */
 import browser from 'webextension-polyfill';
-import { DEFAULT_SETTINGS, STORAGE_KEY_SETTINGS } from '../shared/types.js';
 import type {
   ExtensionMessage,
   ExtractionMode,
   ExtractionResult,
+  OutputAction,
   WebToMDSettings,
 } from '../shared/types.js';
+import { readSettings, writeSettings } from './settings-storage.js';
 
-/** Elementos del popup (ya presentes en `popup.html`). */
 interface PopupElements {
   modeArticle: HTMLInputElement;
   modeFull: HTMLInputElement;
@@ -29,42 +24,6 @@ interface PopupElements {
   downloadButton: HTMLButtonElement;
   status: HTMLParagraphElement | null;
 }
-
-/* ------------------------------------------------------------------ */
-/* Settings                                                            */
-/* ------------------------------------------------------------------ */
-
-function normalizeSettings(raw: unknown): WebToMDSettings {
-  if (typeof raw !== 'object' || raw === null) return { ...DEFAULT_SETTINGS };
-  const obj = raw as Record<string, unknown>;
-  return {
-    mode: obj.mode === 'full' ? 'full' : 'article',
-    includeLinks: typeof obj.includeLinks === 'boolean' ? obj.includeLinks : DEFAULT_SETTINGS.includeLinks,
-    includeImages: typeof obj.includeImages === 'boolean' ? obj.includeImages : DEFAULT_SETTINGS.includeImages,
-  };
-}
-
-async function readSettings(): Promise<WebToMDSettings> {
-  try {
-    const stored = await browser.storage.local.get(STORAGE_KEY_SETTINGS);
-    const raw = (stored as Record<string, unknown>)[STORAGE_KEY_SETTINGS];
-    return normalizeSettings(raw);
-  } catch {
-    return { ...DEFAULT_SETTINGS };
-  }
-}
-
-async function writeSettings(settings: WebToMDSettings): Promise<void> {
-  try {
-    await browser.storage.local.set({ [STORAGE_KEY_SETTINGS]: settings });
-  } catch {
-    /* almacenamiento no disponible; no romper el popup */
-  }
-}
-
-/* ------------------------------------------------------------------ */
-/* DOM seguro (sin inyectar HTML crudo)                                          */
-/* ------------------------------------------------------------------ */
 
 function requireElement<T extends Element>(id: string): T | null {
   const el = document.getElementById(id);
@@ -91,7 +50,15 @@ function collectElements(): PopupElements | null {
     return null;
   }
 
-  return { modeArticle, modeFull, includeLinks, includeImages, copyButton, downloadButton, status };
+  return {
+    modeArticle,
+    modeFull,
+    includeLinks,
+    includeImages,
+    copyButton,
+    downloadButton,
+    status,
+  };
 }
 
 function applySettingsToDom(els: PopupElements, settings: WebToMDSettings): void {
@@ -110,11 +77,11 @@ function readSettingsFromDom(els: PopupElements): WebToMDSettings {
   };
 }
 
-/* ------------------------------------------------------------------ */
-/* Acciones rápidas                                                    */
-/* ------------------------------------------------------------------ */
-
-function setStatus(els: PopupElements, message: string, variant: 'info' | 'success' | 'error'): void {
+function setStatus(
+  els: PopupElements,
+  message: string,
+  variant: 'info' | 'success' | 'error',
+): void {
   if (els.status === null) return;
   els.status.textContent = message;
   els.status.className =
@@ -133,9 +100,10 @@ function isExtractionResult(value: unknown): value is ExtractionResult {
   );
 }
 
-async function triggerAction(els: PopupElements, action: 'copy' | 'download'): Promise<void> {
+async function triggerAction(els: PopupElements, action: OutputAction): Promise<void> {
   setStatus(els, 'Procesando...', 'info');
   const message: ExtensionMessage = { type: 'TRIGGER_ACTION', action };
+
   try {
     const response: unknown = await browser.runtime.sendMessage(message);
     if (!isExtractionResult(response)) {
@@ -146,6 +114,7 @@ async function triggerAction(els: PopupElements, action: 'copy' | 'download'): P
       setStatus(els, response.message, 'error');
       return;
     }
+
     if (action === 'copy') {
       setStatus(
         els,
@@ -162,10 +131,6 @@ async function triggerAction(els: PopupElements, action: 'copy' | 'download'): P
   }
 }
 
-/* ------------------------------------------------------------------ */
-/* Init                                                                */
-/* ------------------------------------------------------------------ */
-
 async function init(): Promise<void> {
   const els = collectElements();
   if (els === null) return;
@@ -177,21 +142,14 @@ async function init(): Promise<void> {
     await writeSettings(readSettingsFromDom(els));
   };
 
-  // persistencia inmediata en cada cambio
-  els.modeArticle.addEventListener('change', () => {
-    void persist();
-  });
-  els.modeFull.addEventListener('change', () => {
-    void persist();
-  });
-  els.includeLinks.addEventListener('change', () => {
-    void persist();
-  });
-  els.includeImages.addEventListener('change', () => {
-    void persist();
-  });
+  // Persistimos cada cambio de inmediato para que los atajos de teclado usen el último estado.
+  const settingInputs = [els.modeArticle, els.modeFull, els.includeLinks, els.includeImages];
+  for (const input of settingInputs) {
+    input.addEventListener('change', () => {
+      void persist();
+    });
+  }
 
-  // acciones rápidas
   els.copyButton.addEventListener('click', () => {
     void triggerAction(els, 'copy');
   });
